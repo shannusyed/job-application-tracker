@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { apiRequest } from "../api";
 
 const EMPTY = {
   company: "",
@@ -15,8 +16,45 @@ function ApplicationForm({ onAdd }) {
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 
+  const [posting, setPosting] = useState("");
+  const [analyzing, setAnalyzing] = useState(false);
+  const [aiMessage, setAiMessage] = useState("");
+
   function handleChange(e) {
     setForm({ ...form, [e.target.name]: e.target.value });
+  }
+
+  async function handleAnalyze() {
+    setError("");
+    setAiMessage("");
+    setAnalyzing(true);
+    try {
+      const result = await apiRequest("/ai/analyze", {
+        method: "POST",
+        body: JSON.stringify({ text: posting }),
+      });
+
+      // Put the extra details (summary, location, skills) into notes
+      const noteParts = [];
+      if (result.summary) noteParts.push(result.summary);
+      if (result.location) noteParts.push(`Location: ${result.location}`);
+      if (Array.isArray(result.skills) && result.skills.length > 0) {
+        noteParts.push(`Skills: ${result.skills.join(", ")}`);
+      }
+
+      setForm((prev) => ({
+        ...prev,
+        company: result.company ? String(result.company).slice(0, 150) : prev.company,
+        role: result.role ? String(result.role).slice(0, 150) : prev.role,
+        salary: result.salary ? String(result.salary).slice(0, 50) : prev.salary,
+        notes: noteParts.length > 0 ? noteParts.join("\n") : prev.notes,
+      }));
+      setAiMessage("Filled from the job description. Please review before saving.");
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setAnalyzing(false);
+    }
   }
 
   async function handleSubmit(e) {
@@ -26,6 +64,8 @@ function ApplicationForm({ onAdd }) {
     try {
       await onAdd(form);
       setForm(EMPTY);
+      setPosting("");
+      setAiMessage("");
     } catch (err) {
       setError(err.message);
     } finally {
@@ -42,6 +82,31 @@ function ApplicationForm({ onAdd }) {
       {error && (
         <p className="bg-red-50 text-red-600 text-sm p-3 rounded-lg mb-3">{error}</p>
       )}
+
+      {/* AI helper */}
+      <div className="bg-indigo-50 border border-indigo-200 rounded-lg p-3 mb-4">
+        <label className="text-sm font-medium text-indigo-900">
+          ✨ Paste a job description and let AI fill the form
+        </label>
+        <textarea
+          value={posting}
+          onChange={(e) => setPosting(e.target.value)}
+          placeholder="Paste the full job posting here..."
+          rows={4}
+          className={`${inputClass} mt-2 bg-white`}
+        />
+        <div className="flex items-center gap-3 mt-2">
+          <button
+            type="button"
+            onClick={handleAnalyze}
+            disabled={analyzing || posting.trim().length < 50}
+            className="bg-indigo-600 text-white text-sm font-medium rounded-lg px-4 py-2 hover:bg-indigo-700 disabled:opacity-50"
+          >
+            {analyzing ? "Analyzing..." : "Analyze with AI"}
+          </button>
+          {aiMessage && <span className="text-sm text-indigo-800">{aiMessage}</span>}
+        </div>
+      </div>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <input name="company" placeholder="Company *" value={form.company} onChange={handleChange} className={inputClass} />
@@ -62,7 +127,7 @@ function ApplicationForm({ onAdd }) {
         placeholder="Notes"
         value={form.notes}
         onChange={handleChange}
-        rows={2}
+        rows={3}
         className={`${inputClass} mt-3`}
       />
 
