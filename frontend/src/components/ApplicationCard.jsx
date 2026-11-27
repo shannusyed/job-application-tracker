@@ -1,6 +1,6 @@
 const STATUSES = ["Applied", "Interview", "Offer", "Rejected"];
 
-function ApplicationCard({ application, onStatusChange, onDelete }) {
+function ApplicationCard({ application, onStatusChange, onDelete, onDraft }) {
   const { id, company, role, status, job_link, salary, notes, applied_date } = application;
 
   return (
@@ -14,7 +14,7 @@ function ApplicationCard({ application, onStatusChange, onDelete }) {
           📅 {new Date(applied_date).toLocaleDateString()}
         </p>
       )}
-      {notes && <p className="text-xs text-slate-500 mt-2 italic">{notes}</p>}
+      {notes && <p className="text-xs text-slate-500 mt-2 italic whitespace-pre-line">{notes}</p>}
 
       {job_link && (
         <a
@@ -26,6 +26,13 @@ function ApplicationCard({ application, onStatusChange, onDelete }) {
           View job posting
         </a>
       )}
+
+      <button
+        onClick={() => onDraft(application)}
+        className="mt-3 w-full text-xs bg-indigo-50 text-indigo-700 hover:bg-indigo-100 rounded-md py-1.5"
+      >
+        ✉️ Draft cover letter / email
+      </button>
 
       <div className="flex items-center justify-between mt-3 gap-2">
         <select
